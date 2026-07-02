@@ -1,0 +1,25 @@
+\section{Related Work}
+
+\subsection{Protein Language Models and ESM}
+
+Protein language models have emerged as an effective foundation for structure, function, and representation learning in biology~\cite{rives2021biological}. ESM2 and related models further strengthened this line of work by scaling both model size and downstream utility~\cite{lin2023evolutionary}. Most of this literature focuses on model quality, biological interpretation, and downstream capability. Our work instead targets the deployment layer, asking how to make these models practically usable on CPU-rich, GPU-scarce infrastructure without changing the underlying ESM model family.
+
+\subsection{Generic Compiler and ML Serving Stacks}
+
+Modern ML compiler stacks such as \texttt{torch.compile} provide strong generic optimization for exact execution~\cite{ansel2024pytorch2}. Serving systems such as vLLM provide powerful runtime machinery for large language model serving, especially in decode-heavy settings~\cite{kwon2023efficient}. We view both as essential baselines rather than strawmen. Our contribution is to show that ESM embedding on CPU has a sufficiently different workload shape that model-specific runtime design and workload-aware scheduling can outperform these generic approaches on the target workload.
+
+\subsection{Approximate and Quantized Inference}
+
+Low-precision inference is a natural technique for reducing deployment cost, and post-training quantization methods such as SmoothQuant demonstrate that large language model inference can often be made cheaper with limited accuracy loss~\cite{xiao2023smoothquant}. Our work is complementary but narrower in scope. We do not seek a universal quantized ESM deployment recipe. Instead, we treat approximation as one backend inside a fidelity-aware runtime and evaluate it using embedding geometry, retrieval behavior, and regression drift. This design choice reflects the fact that ESM embeddings are frequently reused in downstream biological analyses where small representational shifts can matter.
+
+\subsection{Workload-Aware Runtime Design}
+
+Many general serving systems exploit batching and request management, but our target setting differs in two important ways. First, ESM deployment on CPU is dominated by encoder/pooling inference rather than decode-heavy generation. Second, throughput is strongly shaped by sequence-length heterogeneity and socket topology. \system therefore emphasizes length-aware batching, sort-by-length scheduling, and balanced multi-socket execution as first-class runtime features. In this sense, our work is closer to a workload-specialized inference runtime than to a generic serving framework.
+
+\subsection{System Positioning}
+
+At a high level, \system sits at the intersection of model-specific runtime design, CPU inference optimization, and workload-aware scheduling. Rather than focusing on only one of these layers, we combine them to target a concrete and increasingly important deployment setting: large-scale ESM inference on CPU servers in GPU-constrained biology environments.
+
+\subsection{Limitations and Outlook}
+
+Our current work still has clear limitations. First, the strongest results are on ESM2 encoder-style inference, not on every model variant in the broader protein-model ecosystem. Second, the approximate backend is promising but still narrow in scope; it currently works best as an opt-in short-sequence mode rather than as a universal replacement for exact execution. Third, our present evaluation emphasizes throughput and fidelity rather than energy or cluster-level cost. These limitations also point to the next steps. A more complete system study should include power-aware evaluation, larger multi-node workloads, and broader exploration of selective low-precision policies that remain safe for biological downstream use.

@@ -1,0 +1,24 @@
+\section{Background}
+
+\subsection{ESM Inference Workloads in Biology Labs}
+
+ESM deployments in biology are often very different from mainstream LLM serving. In our target setting, users are typically interested in per-sequence embeddings, pooled sequence representations, sequence scoring, retrieval, or design-loop evaluation. These workloads are usually executed over a queue of sequences rather than a conversational stream of tokens. As a result, the key metrics are not decode throughput or time-to-first-token, but sequence throughput, residue throughput, cost per embedded sequence, and workload completion time.
+
+This distinction matters because the sequence-length distribution is often highly irregular. Some workloads are dominated by relatively short designed proteins, while others contain heterogeneous natural proteins with substantial padding waste if executed naively. Consequently, an effective runtime must be sensitive not only to the model graph, but also to the workload shape presented to the server.
+
+\subsection{Why CPU Inference Is Hard for ESM}
+
+Although ESM is built from familiar Transformer primitives, CPU execution is still difficult for several reasons. First, a large fraction of end-to-end time is spent in repeated linear transformations inside attention and feed-forward blocks. Second, sequence-length variability causes significant padding waste, especially when requests are processed in input order rather than sorted by length. Third, first-request latency can be noticeably higher than steady-state latency if packed state or runtime caches are created on demand. Finally, on multi-socket servers, throughput can be strongly affected by thread placement, NUMA locality, and the interaction between multiple workers.
+
+These factors imply that end-to-end performance is shaped by both kernel-level and workload-level decisions. A runtime that improves only a single operator but ignores batching, prewarm, or multi-socket execution will leave a large fraction of the available throughput on the table.
+
+\subsection{Evaluation Goals}
+
+The goal of this work is therefore broader than lowering one microbenchmark number. We aim to answer three questions:
+\begin{enumerate}
+\item Can an exact, high-fidelity CPU backend make ESM inference consistently faster than generic exact baselines?
+\item Can workload-aware scheduling substantially improve end-to-end throughput on realistic biology workloads?
+\item Can approximate execution provide useful short-sequence Pareto points without undermining the exact backend as the system anchor?
+\end{enumerate}
+
+These questions motivate the design and evaluation of \system.

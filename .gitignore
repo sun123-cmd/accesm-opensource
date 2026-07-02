@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Build outputs
+build/
+dist/
+*.so
+*.o
+*.a
+*.dylib
+*.exe
+bench_qkt
+
+# Local editor/OS files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local runtimes and heavyweight exports
+.conda-vllm-toolchain/
+.venv*/
+hf_export/
+onnx_export/
+vllm_source/
+
+# Generated experiment artifacts
+results/
+experiments/perf_results/
+*.log
+*.out
+*.err
+*.perf
+*.jsonl
+
+# Paper build artifacts
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
+paper/*.pdf
+esm/paper/*.aux
+esm/paper/*.bbl
+esm/paper/*.blg
+esm/paper/*.fdb_latexmk
+esm/paper/*.fls
+esm/paper/*.log
+esm/paper/*.out
+esm/paper/*.pdf

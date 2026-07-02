@@ -1,0 +1,53 @@
+# tensor dumps
+*.pt
+# Compiler Output #
+###################
+*.py[cod]
+*.so
+*.o
+*.exe
+*.class
+
+# Folders #
+###########
+bin/
+build/
+dist/
+local/
+tmp/
+__pycache__/
+*.egg-info/
+.idea/
+.ipynb_checkpoints/
+.vscode/
+esm/dev
+
+# Junk #
+########
+.DS_Store*
+.*.swp
+*.swp
+*.log
+*~
+
+# Local runtimes / exports
+.conda-vllm-toolchain/
+.venv-vllm-cpu/
+.venv-vllm-src-cpu/
+.venv-vllm-src-cpu311/
+hf_export/
+onnx_export/
+vllm_source/
+
+# Paper build artifacts
+paper/main.aux
+paper/main.log
+paper/main.out
+paper/main.pdf
+
+# Generated benchmark helpers / noisy logs
+results/**/*.stdout.txt
+results/**/*.stderr.txt
+results/**/ort_seq*.fasta
+
+paper/.ctan_tmp/

@@ -1,0 +1,152 @@
+\section{Evaluation}
+
+We evaluate \system from four angles. First, we measure exact steady-state inference against generic exact baselines. Second, we measure end-to-end throughput on realistic short-sequence and mixed-length workloads. Third, we compare against a real vLLM-CPU pooling baseline. Finally, we examine whether the approximate backend offers useful fidelity-aware Pareto points.
+
+\subsection{Experimental Setup}
+
+Our main model is \texttt{esm2\_t33\_650M\_UR50D}. We run experiments on a dual-socket Xeon 4316 CPU server and report steady-state exact latency, sequence throughput, model-token throughput, and effective residue throughput. Exact single-sequence latency is measured after warmup so that compilation and first-request effects do not pollute steady-state comparisons. We use two representative workloads. The first is a short-sequence protein design workload derived from \texttt{examples/lm-design/paper-data/data.csv}. The second is a mixed-length natural-protein workload derived from \texttt{examples/data/some\_proteins.fasta} repeated 16 times to better expose throughput effects.
+
+We compare against three classes of baselines. The first is baseline eager execution. The second is \texttt{torch.compile}. The third is a real vLLM-CPU pooling baseline using a Hugging Face-compatible local export of the ESM encoder. For approximate execution, we evaluate an explicit selective dynamic INT8 profile instead of the default exact runtime. In our environment, the exact backend uses sequence-length-aware thread settings, with shorter runs favoring 20 threads and longer 1024-token runs favoring 24 threads.
+
+\subsection{Exact Runtime vs. \texttt{torch.compile}}
+
+Table~\ref{tab:compile} reports steady-state exact latency. Even after making the compilation path fair, \system remains consistently faster than \texttt{torch.compile}. The improvement is modest but stable, indicating that model-specialized exact runtime design can still outperform a generic exact compiler path.
+
+\begin{table}[t]
+\centering
+\caption{Exact steady-state latency versus \texttt{torch.compile}.}
+\label{tab:compile}
+\begin{tabular}{lrrr}
+\toprule
+Sequence Length & \system Exact (ms) & \texttt{torch.compile} (ms) & Speedup \\
+\midrule
+512 & 452.1 & 510.2 & 1.13$\times$ \\
+1024 & 792.6 & 855.0 & 1.08$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These numbers matter, but they are not the full story. In our setting, the larger opportunities arise when exact execution is combined with workload-aware scheduling.
+
+\subsection{Short-Sequence Design Workload}
+
+Table~\ref{tab:short} reports throughput on the protein design workload. Here, system-level choices dominate single-query optimization. Moving from single-instance exact execution with batch size 1 to batch size 8 improves throughput from 7.30 to 10.24 sequences/s. Running the same workload on both sockets with balanced execution further raises throughput to 12.53 sequences/s.
+
+\begin{table}[t]
+\centering
+\caption{Short-sequence design workload throughput.}
+\label{tab:short}
+\begin{tabular}{lrrr}
+\toprule
+Configuration & Seq/s & Tokens/s & Gain vs. Batch-1 \\
+\midrule
+Exact, single socket, batch 1 & 7.30 & 761.83 & 1.00$\times$ \\
+Exact, single socket, batch 8 & 10.24 & 1147.66 & 1.40$\times$ \\
+Exact, dual socket, batch 8 & 12.53 & 1478.99 & 1.72$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This result highlights a recurring theme in \system: for ESM embedding workloads on CPU, throughput is often determined as much by runtime organization as by kernel-level acceleration.
+
+\subsection{Mixed-Length Natural Workload}
+
+Mixed-length workloads amplify the importance of padding-aware scheduling. Table~\ref{tab:mixed} shows that naive single-socket execution processes only 382.84 residues/s. Simply sorting by length increases effective residue throughput to 996.97 residues/s, a 2.60$\times$ improvement. Adding dual-socket execution and balanced sharding raises throughput to 1709.67 residues/s, a 4.47$\times$ gain over the naive baseline.
+
+\begin{table}[t]
+\centering
+\caption{Mixed-length natural workload throughput.}
+\label{tab:mixed}
+\begin{tabular}{lrrr}
+\toprule
+Configuration & Seq/s & Residues/s & Gain vs. Unsorted \\
+\midrule
+Exact, single socket, unsorted & 1.12 & 382.84 & 1.00$\times$ \\
+Exact, single socket, sorted & 2.92 & 996.97 & 2.60$\times$ \\
+Exact, dual socket, sorted + balanced & 5.01 & 1709.67 & 4.47$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This is one of the clearest indications that an ESM-specific runtime should be designed around workload shape, not just around per-layer micro-optimizations.
+
+\begin{figure}[t]
+\centering
+\fbox{
+\begin{minipage}{0.45\textwidth}
+\small
+\textbf{Short-sequence design workload} \\
+\begin{tabular}{@{}lr@{}}
+batch 1 exact & 7.30 seq/s \\
+batch 8 exact & 10.24 seq/s \\
+dual-socket batch 8 exact & 12.53 seq/s \\
+\end{tabular}
+
+\vspace{6pt}
+\textbf{Mixed-length natural workload} \\
+\begin{tabular}{@{}lr@{}}
+unsorted exact & 382.84 residues/s \\
+sorted exact & 996.97 residues/s \\
+dual-socket sorted + balanced & 1709.67 residues/s \\
+\end{tabular}
+\end{minipage}
+}
+\caption{Runtime-level gains stack on top of exact kernel improvements. On both workloads, batching, length-aware scheduling, and multi-socket execution contribute more to end-to-end throughput than kernel-only speedups alone.}
+\label{fig:runtime-summary}
+\end{figure}
+
+\subsection{Comparison Against vLLM-CPU}
+
+Because high-throughput inference naturally raises the question of whether a generic serving stack is sufficient, we compare against a real vLLM-CPU pooling baseline. We export the ESM encoder into a local Hugging Face-compatible directory and run vLLM in CPU pooling mode on the same short-sequence design workload.
+
+Table~\ref{tab:vllm} shows that \system is substantially faster. At batch size 1, \system exact reaches 7.30 sequences/s versus 1.54 sequences/s for vLLM-CPU. At batch size 8, the gap widens to 10.24 versus 1.44 sequences/s. In other words, \system is 4.74$\times$ to 7.11$\times$ faster on this workload.
+
+\begin{table}[t]
+\centering
+\caption{Comparison against vLLM-CPU pooling on the short-sequence design workload.}
+\label{tab:vllm}
+\begin{tabular}{lrrr}
+\toprule
+System & Batch & Seq/s & Relative to \system \\
+\midrule
+\system Exact & 1 & 7.30 & 1.00$\times$ \\
+vLLM-CPU Pooling & 1 & 1.54 & 0.21$\times$ \\
+\system Exact & 8 & 10.24 & 1.00$\times$ \\
+vLLM-CPU Pooling & 8 & 1.44 & 0.14$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This result does not imply that vLLM is weak in general. Instead, it supports a narrower and more relevant claim: a generic serving runtime optimized around mainstream LLM assumptions is not automatically well matched to ESM encoder/pooling on CPU.
+
+In particular, the logs in our setup indicate that vLLM-CPU falls back to a generic Transformers embedding path for this model configuration. That behavior is itself informative for our story: it suggests that CPU pooling support for ESM-like encoder workloads is not yet as mature as decode-oriented support in mainstream LLM serving systems.
+
+\subsection{Approximate Backend and Fidelity}
+
+Finally, we evaluate the current approximate backend on the short-sequence design workload. Our best current selective dynamic INT8 feed-forward profile increases throughput from 7.30 to 9.05 sequences/s, or 1.24$\times$ over the exact FP32 backend. The key question is whether this speedup preserves downstream usefulness.
+
+Our fidelity measurements suggest that the answer is ``sometimes, but not always.'' On the short-sequence design dataset, the approximate profile achieves embedding cosine similarity of 0.9993 relative to the exact backend and pairwise cosine mean absolute error of 0.0027. Retrieval quality changes only modestly: top-1 accuracy shifts from 0.8986 to 0.8804, while top-3 accuracy remains comparable. Regression drift is also small. For example, RMSE on \emph{Total Yield} changes from 0.1181 to 0.1185, and RMSE on \emph{AlphaFold RMSD} changes from 0.3628 to 0.3632.
+
+\begin{table}[t]
+\centering
+\caption{Approximate backend quality on the short-sequence design workload.}
+\label{tab:approx}
+\begin{tabular}{lrr}
+\toprule
+Metric & Exact FP32 & Approx.\ profile \\
+\midrule
+Throughput (seq/s) & 7.30 & 9.05 \\
+Embedding cosine & 1.0000 & 0.9993 \\
+Top-1 retrieval accuracy & 0.8986 & 0.8804 \\
+Top-3 retrieval accuracy & 0.9565 & 0.9601 \\
+Total Yield RMSE & 0.1181 & 0.1185 \\
+AlphaFold RMSD RMSE & 0.3628 & 0.3632 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These are encouraging Pareto points, but they are not yet robust enough to justify replacing the exact backend as the default. In our current system, approximate execution remains an auxiliary backend for explicitly throughput-driven short-sequence workloads, while the exact backend remains the mainline path.
+
+\subsection{Takeaways}
+
+Across all experiments, three conclusions are consistent. First, exact ESM-specific runtime design can outperform generic exact baselines. Second, the largest gains come from workload-aware scheduling, especially batching, sort-by-length execution, and multi-socket orchestration. Third, approximate execution is promising, but today it is best treated as a fidelity-aware extension rather than as the primary system story.
