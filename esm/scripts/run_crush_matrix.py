@@ -18,8 +18,8 @@ import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-RESULTS_DIR = REPO_ROOT / "results" / "todo_20260423" / "crush_e2e"
-PY = "/home/sunwenhao/miniconda3/envs/esm/bin/python"
+RESULTS_DIR = REPO_ROOT / "results" / "crush_e2e"
+PY = sys.executable
 INPUT = str(REPO_ROOT / "examples" / "data" / "some_proteins.fasta")
 
 

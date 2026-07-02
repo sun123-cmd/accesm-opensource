@@ -1,6 +1,7 @@
 import argparse
 import csv
 import json
+import os
 import time
 from pathlib import Path
 
@@ -10,7 +11,7 @@ def parse_args():
     parser.add_argument(
         "--model",
         type=str,
-        default="/home/sunwenhao/accesm/esm/hf_export/esm2_t33_650M_UR50D",
+        default=os.environ.get("ACCESM_VLLM_MODEL", "hf_export/esm2_t33_650M_UR50D"),
         help="Local HF-compatible ESM directory.",
     )
     parser.add_argument(

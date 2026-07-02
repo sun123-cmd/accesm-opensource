@@ -45,7 +45,10 @@ def parse_args():
     )
     p.add_argument(
         "--onnx-path",
-        default="/home/sunwenhao/accesm/esm/onnx_export/esm2_t33_650M_UR50D_pooled_op18.onnx",
+        default=os.environ.get(
+            "ACCESM_ONNX_PATH",
+            "onnx_export/esm2_t33_650M_UR50D_pooled_op18.onnx",
+        ),
     )
     p.add_argument(
         "--packed-bucket-step", type=int, default=0,

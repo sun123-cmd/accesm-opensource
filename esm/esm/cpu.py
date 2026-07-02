@@ -47,7 +47,7 @@ def set_cpu_fastpath(module: nn.Module, enabled: bool = True) -> nn.Module:
 def recommended_cpu_threads(seq_len: int) -> int:
     # Empirical heuristic for the dual-socket Xeon 4316 server.
     if seq_len >= 1024:
-        return 32
+        return 24
     return 20
 
 
@@ -133,14 +133,14 @@ def _apply_dynamic_int8_ffn(
             layer.fc1 = _quantize_linear_module(layer.fc1)
         if quantize_fc2 and hasattr(layer, "fc2"):
             layer.fc2 = _quantize_linear_module(layer.fc2)
-        if hasattr(layer, "enable_cpu_fastpath_ffn"):
-            layer.enable_cpu_fastpath_ffn = True
+        if hasattr(layer, "enable_cpu_fastpath_ffn") and (quantize_fc1 or quantize_fc2):
+            layer.enable_cpu_fastpath_ffn = False
         if hasattr(layer, "enable_cpu_fastpath_fc1") and quantize_fc1:
             layer.enable_cpu_fastpath_fc1 = False
         if hasattr(layer, "enable_cpu_fastpath_fc2") and quantize_fc2:
             layer.enable_cpu_fastpath_fc2 = False
         if hasattr(layer, "enable_cpu_fastpath_attention"):
-            layer.enable_cpu_fastpath_attention = True
+            layer.enable_cpu_fastpath_attention = not quantize_attention_projections
         if hasattr(layer, "enable_cpu_fastpath"):
             layer.enable_cpu_fastpath = True
 

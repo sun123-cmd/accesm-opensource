@@ -1,56 +1,58 @@
 import os
-from setuptools import setup
+import shutil
+from pathlib import Path
+
+from setuptools import find_packages, setup
 from torch.utils.cpp_extension import CppExtension, BuildExtension
 
-# Detect Intel compiler
-ICX_AVAILABLE = os.system("which icpx > /dev/null 2>&1") == 0
+ROOT = Path(__file__).resolve().parent
+ARCH = os.environ.get("ACCESM_NATIVE_ARCH", "icelake-server")
 
-if ICX_AVAILABLE:
+requested_cxx = os.environ.get("CXX", "")
+requested_cxx_name = Path(requested_cxx).name if requested_cxx else ""
+icx_requested = requested_cxx_name in {"icx", "icpx"}
+icx_available = shutil.which("icpx") is not None
+use_icx = icx_requested or (not requested_cxx and icx_available)
+
+if use_icx and not requested_cxx:
     os.environ["CXX"] = "icpx"
-    extra_compile_args = [
-        "-std=c++17",
-        "-O3",
-        "-march=icelake-server",
-        "-qopt-zmm-usage=high",
-        "-mprefer-vector-width=512",
-        "-ffast-math",
-        "-ffp-contract=fast",
-        "-funroll-loops",
-        "-qopt-prefetch=0",
-        "-falign-functions=64",
-        "-falign-loops=32",
-        "-fopenmp",
-        "-DNDEBUG",
-    ]
-    extra_link_args = ["-fopenmp"]
-else:
-    extra_compile_args = [
-        "-std=c++17",
-        "-O3",
-        "-march=icelake-server",
-        "-mprefer-vector-width=512",
-        # Use -fno-math-errno + -ffp-contract=fast instead of full -ffast-math.
-        # -ffast-math implies -freciprocal-math, which the compiler uses to
-        # replace `1/x` with the ~11-bit accurate rcp14 approximation —
-        # that produces softmax errors of ~1e-2, far outside our FP32-exact
-        # target of ~2e-6. The FMA contraction we still want; the reciprocal
-        # swap we do not.
-        "-fno-math-errno",
-        "-fno-signed-zeros",
-        "-fno-trapping-math",
-        "-ffp-contract=fast",
-        "-funroll-loops",
-        "-falign-functions=64",
-        "-falign-loops=32",
-        "-fopenmp",
-        "-DNDEBUG",
-    ]
-    extra_link_args = ["-fopenmp"]
+
+safe_fp_flags = [
+    # Keep FMA contraction without enabling reciprocal approximations that can
+    # move softmax results outside the FP32 tolerance used by correctness tests.
+    "-fno-math-errno",
+    "-fno-signed-zeros",
+    "-fno-trapping-math",
+    "-ffp-contract=fast",
+]
+
+extra_compile_args = [
+    "-std=c++17",
+    "-O3",
+    f"-march={ARCH}",
+    "-mprefer-vector-width=512",
+    *safe_fp_flags,
+    "-funroll-loops",
+    "-falign-functions=64",
+    "-falign-loops=32",
+    "-fopenmp",
+    "-DNDEBUG",
+]
+if use_icx:
+    extra_compile_args.extend(["-qopt-zmm-usage=high", "-qopt-prefetch=0"])
+
+extra_link_args = ["-fopenmp"]
+
+long_description = (ROOT / "README.md").read_text(encoding="utf-8")
 
 setup(
-    name="accesm_ops",
+    name="accesm",
     version="0.1.0",
-    description="AccESM: AVX-512 Fused Attention for ESM-2 on Ice Lake-SP",
+    description="AccESM CPU fast paths for ESM-2 pooled embeddings",
+    long_description=long_description,
+    long_description_content_type="text/markdown",
+    license="MIT",
+    packages=find_packages(include=["accesm", "accesm.*"]),
     ext_modules=[
         CppExtension(
             name="accesm_ops",
@@ -62,4 +64,5 @@ setup(
     ],
     cmdclass={"build_ext": BuildExtension},
     python_requires=">=3.9",
+    zip_safe=False,
 )

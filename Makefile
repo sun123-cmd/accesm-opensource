@@ -31,15 +31,16 @@ ARCH_FLAGS := -march=icelake-server
 # Optimization Flags
 # ----------------------------------------------------------------------------
 # -O3                      Aggressive optimization (loop transforms, inlining)
-# -ffast-math              Allow FP reassociation, reciprocal approximation.
-#                          Safe here because we use explicit intrinsics for
-#                          all precision-critical paths.
+# -fno-math-errno          Keep libm-free scalar math optimizations without
+#                          enabling reciprocal approximations.
+# -fno-signed-zeros        Allow signed-zero-insensitive simplifications.
+# -fno-trapping-math       Match the non-trapping behavior used by PyTorch.
 # -funroll-loops           Aggressively unroll loops. Combined with our
 #                          #pragma unroll(4), ensures the k-loop is fully or
 #                          partially unrolled for register scheduling.
-# -ffp-model=fast          Relax FP semantics for non-intrinsic code paths.
-#                          Does NOT affect explicit _mm512_fmadd_ps calls.
-OPT_FLAGS := -O3 -ffast-math -funroll-loops
+# -ffp-contract=fast       Allow FMA contraction without full fast-math.
+OPT_FLAGS := -O3 -fno-math-errno -fno-signed-zeros -fno-trapping-math \
+             -ffp-contract=fast -funroll-loops
 
 # ----------------------------------------------------------------------------
 # ZMM Usage & Register Allocation Control
@@ -54,8 +55,6 @@ OPT_FLAGS := -O3 -ffast-math -funroll-loops
 #                             Redundant with -qopt-zmm-usage=high but ensures
 #                             both frontend and backend agree.
 #
-# -ffp-contract=fast       Allow FMA contraction in compiler-generated code.
-#
 # WHY THIS PREVENTS REGISTER SPILLING:
 # Our micro-kernel uses 21 live __m512 variables (of 32 ZMM available).
 # icx's register allocator (LLVM greedy RA) handles this without spilling
@@ -66,7 +65,7 @@ OPT_FLAGS := -O3 -ffast-math -funroll-loops
 #   3. -O3 enables aggressive scheduling that interleaves loads and FMAs.
 # Verification: compile with -S and grep for 'vmovaps.*\[rsp' (stack spill).
 #               If any ZMM spills appear, increase MR or reduce NR.
-ZMM_FLAGS := -qopt-zmm-usage=high -mprefer-vector-width=512 -ffp-contract=fast
+ZMM_FLAGS := -qopt-zmm-usage=high -mprefer-vector-width=512
 
 # ----------------------------------------------------------------------------
 # Prefetch Control
@@ -114,7 +113,7 @@ ifeq ($(findstring icpx,$(CXX)),)
 ifeq ($(findstring icx,$(CXX)),)
     # Not using icx/icpx — strip Intel-specific flags
     CXXFLAGS := $(CXXSTD) $(ARCH_FLAGS) $(OPT_FLAGS) \
-                -mprefer-vector-width=512 -ffp-contract=fast \
+                -mprefer-vector-width=512 \
                 $(ALIGN_FLAGS) $(WARN_FLAGS) -DNDEBUG
 endif
 endif

@@ -63,6 +63,7 @@ setup(
     extras_require=extras,
     ext_modules=ext_modules,
     cmdclass=cmdclass,
+    python_requires=">=3.9",
     data_files=[("source_docs/esm", ["LICENSE", "README.md", "CODE_OF_CONDUCT.rst"])],
     zip_safe=True,
     entry_points={

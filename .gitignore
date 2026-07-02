@@ -36,6 +36,9 @@ experiments/perf_results/
 *.err
 *.perf
 *.jsonl
+*.optrpt
+*.opt.yaml
+bench_qkt.s
 
 # Paper build artifacts
 paper/*.aux

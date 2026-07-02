@@ -59,7 +59,13 @@ def write_fasta(path, records):
 
 def main():
     args = parse_args()
-    records = load_fasta(args.input)
+    script_dir = Path(__file__).resolve().parent
+    package_root = script_dir.parent
+    input_path = Path(args.input)
+    if not input_path.exists() and (package_root / input_path).exists():
+        input_path = package_root / input_path
+
+    records = load_fasta(input_path)
     temp_dir = Path(tempfile.mkdtemp(prefix='accesm_packed_dual_'))
     workers = []
     started = time.perf_counter()
@@ -69,7 +75,7 @@ def main():
         write_fasta(shard_path, shard)
         cmd = [
             'numactl', f'--cpunodebind={node}', f'--membind={node}',
-            '/home/sunwenhao/miniconda3/envs/esm/bin/python', 'scripts/benchmark_windowed_packed.py',
+            sys.executable, str(script_dir / 'benchmark_windowed_packed.py'),
             '--model', args.model,
             '--input', str(shard_path),
             '--threads', str(args.threads_per_worker),
@@ -81,7 +87,18 @@ def main():
             '--packed-bucket-step', str(args.packed_bucket_step),
             '--prewarm-packed-totals', str(args.prewarm_packed_totals),
         ]
-        workers.append((node, subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)))
+        workers.append(
+            (
+                node,
+                subprocess.Popen(
+                    cmd,
+                    cwd=str(package_root),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                ),
+            )
+        )
 
     results = []
     total_sequences = 0
