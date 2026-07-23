@@ -1,20 +1,17 @@
 # AccESM
 
-AccESM is a CPU inference prototype for ESM-2 mean pooled protein embeddings.
+AccESM is a CPU inference tool for ESM-2 mean-pooled protein embeddings.
 It adds AVX-512 native kernels, CPU fast paths in a fork of `fair-esm`, and a
 packed runtime that reduces padding work for mixed-length online batches.
 
-This repository is a code release, not a weight release. It does not include
-pretrained ESM checkpoints, generated benchmark results, local virtual
-environments, or paper build artifacts.
-
 ## What Is Included
 
-- `accesm/`: small public Python wrapper for optimized pooled embeddings.
-- `src/`: native AVX-512 extension registered as `accesm_ops`.
-- `esm/`: modified `fair-esm` package with CPU fast paths and packed runtime.
-- `esm/scripts/`: correctness and benchmark scripts that are portable across
-  machines with the required dependencies installed.
+| Path | Description |
+| --- | --- |
+| `accesm/` | Public Python wrapper for optimized pooled embeddings. |
+| `src/` | Native AVX-512 extension registered as `accesm_ops`. |
+| `esm/` | Modified `fair-esm` package with CPU fast paths and a packed runtime. |
+| `esm/scripts/` | Portable correctness and benchmark scripts. |
 
 ## Requirements
 
@@ -27,26 +24,25 @@ environments, or paper build artifacts.
 - Optional: Intel oneAPI `icpx`, `numactl`, ONNX Runtime, or vLLM for selected
   benchmark scripts.
 
-## Install
-
-Install the modified ESM package first, then the AccESM native extension and
-wrapper:
+## Installation
 
 ```bash
-# Install PyTorch for your platform first.
-python3 -m pip install -U pip
-python3 -m pip install -e ./esm
-python3 -m pip install -e .
-```
+git clone https://github.com/sun123-cmd/AccESM.git
+cd AccESM
+conda create -n accesm-repro python=3.11
+conda activate accesm-repro
 
-By default the native extension targets Ice Lake server CPUs. Override that at
-build time when needed:
+python -m pip install -U pip setuptools wheel
+python -m pip install numpy pytest
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -e ./esm
+ACCESM_NATIVE_ARCH=icelake-server python -m pip install --no-build-isolation -e .
 
-```bash
-ACCESM_NATIVE_ARCH=native python3 -m pip install -e .
+export PYTHONPATH="$PWD/esm:$PWD"
 ```
 
 ## Quick Start
+
 
 ```python
 from accesm import AccESMRuntime, RuntimeConfig
@@ -62,11 +58,6 @@ runtime = AccESMRuntime.from_pretrained(
 embeddings = runtime.embed(records)
 print(embeddings.shape)
 ```
-
-The public wrapper returns embeddings in input order. `scheduler="arrival"`
-keeps arrival order batching, `scheduler="sorted"` gives an end-to-end sorted
-baseline, and `scheduler="windowed"` keeps a bounded window while grouping
-similar sequence lengths.
 
 ## Lower-Level Packed Path
 
@@ -126,7 +117,13 @@ PYTHONPATH=.:./esm python3 esm/scripts/benchmark_windowed_packed.py \
   --threads 20
 ```
 
-Dual-socket runs require `numactl`:
+Dual-socket runs require `numactl` and two NUMA nodes. Check with:
+
+```bash
+numactl -H
+```
+
+Then run, for example
 
 ```bash
 PYTHONPATH=.:./esm python3 esm/scripts/benchmark_windowed_packed_dual.py \
@@ -134,15 +131,28 @@ PYTHONPATH=.:./esm python3 esm/scripts/benchmark_windowed_packed_dual.py \
   --nodes 0 1
 ```
 
-## Current Limitations
+## Citation
 
-- The optimized native kernels target CPU FP32 ESM-2 pooled embeddings.
-- The packed runtime is an explicit API path; ordinary padded ESM forward calls
-  remain available through the modified `esm` package.
-- Contact prediction, inverse folding, and ESMFold are inherited from
-  `fair-esm` and are not the focus of AccESM acceleration.
-- Thread counts and NUMA placement are hardware-sensitive. The defaults mirror
-  the development server and should be re-tuned on new machines.
+If you use AccESM in your research, please cite the
+[ICPP '26 paper](https://doi.org/10.1145/3832810.3832854):
+
+```bibtex
+@inproceedings{sun2026accesm,
+  author    = {Sun, Wenhao and Cui, Panpan and Liu, Yiqi and Wang, Wanyu},
+  title     = {{AccESM}: Packed-Total Exact Inference for {CPU ESM2} Embedding},
+  booktitle = {Proceedings of the 55th International Conference on Parallel Processing},
+  series    = {ICPP '26},
+  year      = {2026},
+  month     = sep,
+  publisher = {Association for Computing Machinery},
+  address   = {New York, NY, USA},
+  location  = {Singapore, Singapore},
+  isbn      = {979-8-4007-2657-6},
+  doi       = {10.1145/3832810.3832854},
+  url       = {https://doi.org/10.1145/3832810.3832854},
+  numpages  = {11}
+}
+```
 
 ## License
 
