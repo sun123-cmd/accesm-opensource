@@ -95,8 +95,8 @@ embeddings = packed_mean_representations(model, packed)
 These commands are a good smoke test after installation:
 
 ```bash
-PYTHONPATH=.:./esm pytest esm/tests/test_cpu_fastpath.py
-PYTHONPATH=.:./esm python3 esm/scripts/check_packed_correctness.py \
+pytest esm/tests/test_cpu_fastpath.py
+python3 esm/scripts/check_packed_correctness.py \
   --model esm2_t6_8M_UR50D \
   --input esm/examples/data/few_proteins.fasta \
   --batch-size 4 \
@@ -108,7 +108,7 @@ PYTHONPATH=.:./esm python3 esm/scripts/check_packed_correctness.py \
 Single-socket packed runtime example:
 
 ```bash
-PYTHONPATH=.:./esm python3 esm/scripts/benchmark_windowed_packed.py \
+python3 esm/scripts/benchmark_windowed_packed.py \
   --model esm2_t33_650M_UR50D \
   --input esm/examples/data/some_proteins.fasta \
   --mode packed \
@@ -126,7 +126,7 @@ numactl -H
 Then run, for example
 
 ```bash
-PYTHONPATH=.:./esm python3 esm/scripts/benchmark_windowed_packed_dual.py \
+python3 esm/scripts/benchmark_windowed_packed_dual.py \
   --input esm/examples/data/some_proteins.fasta \
   --nodes 0 1
 ```
